@@ -1,0 +1,304 @@
+@import "tailwindcss";
+
+/* ============================================
+   NEELO DESIGN SYSTEM v3.0 - PROFESSIONAL
+   Sistema unificado y limpio
+   ============================================ */
+
+:root {
+  /* ============================================
+     BRAND COLORS
+     ============================================ */
+  --neelo-navy: #1e3a5f;
+  --neelo-navy-dark: #162d4d;
+  --neelo-navy-light: #2a4a73;
+  --neelo-cream: #f5ede4;
+  --neelo-cream-light: #faf7f3;
+  --neelo-gray: #e8eef3;
+  --neelo-gray-dark: #c5d1dc;
+  --neelo-gold: #9a8b7a;
+  --neelo-gold-light: #b8a898;
+
+  /* ============================================
+     SHADCN/TAILWIND INTEGRATION
+     Mapeo de colores Neelo al sistema de Tailwind
+     ============================================ */
+  --background: var(--neelo-gray);
+  --foreground: var(--neelo-navy);
+  
+  --card: #ffffff;
+  --card-foreground: var(--neelo-navy);
+  
+  --popover: #ffffff;
+  --popover-foreground: var(--neelo-navy);
+  
+  --primary: var(--neelo-navy);
+  --primary-foreground: #ffffff;
+  
+  --secondary: var(--neelo-cream);
+  --secondary-foreground: var(--neelo-navy);
+  
+  --muted: var(--neelo-gray);
+  --muted-foreground: var(--neelo-text-muted);
+  
+  --accent: var(--neelo-cream);
+  --accent-foreground: var(--neelo-navy);
+  
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  
+  --border: var(--neelo-gray-dark);
+  --input: var(--neelo-gray-dark);
+  --ring: var(--neelo-navy);
+
+  /* Status Colors */
+  --status-success: #22c55e;
+  --status-success-bg: #dcfce7;
+  --status-success-text: #166534;
+  --status-warning: #f59e0b;
+  --status-warning-bg: #fef3c7;
+  --status-warning-text: #92400e;
+  --status-error: #ef4444;
+  --status-error-bg: #fee2e2;
+  --status-error-text: #991b1b;
+  --status-info: #3b82f6;
+  --status-info-bg: #dbeafe;
+  --status-info-text: #1e40af;
+
+  /* Text Colors - Better contrast than gold */
+  --neelo-text-muted: rgba(30, 58, 95, 0.6);
+  --neelo-text-secondary: rgba(30, 58, 95, 0.5);
+
+  /* Hero accent colors (replacing Tailwind yellow/green) */
+  --neelo-hero-highlight: #fcd34d;
+  --neelo-hero-success: #86efac;
+
+  /* Radius */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(30 58 95 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(30 58 95 / 0.08), 0 2px 4px -2px rgb(30 58 95 / 0.05);
+  --shadow-lg: 0 10px 15px -3px rgb(30 58 95 / 0.08), 0 4px 6px -4px rgb(30 58 95 / 0.05);
+}
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
+
+body {
+  font-family: var(--font-inter), 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================
+   TIPOGRAFÍA PROFESIONAL PARA FINANZAS
+   Solo Inter con números tabulares
+   ============================================ */
+
+/* Números grandes (hero) - totales principales */
+.neelo-number-hero {
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+@media (max-width: 768px) {
+  .neelo-number-hero {
+    font-size: 1.875rem;
+  }
+}
+
+/* Números medianos - cards de estadísticas */
+.neelo-number-medium {
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Números en tablas - importes */
+.neelo-number-table {
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Números pequeños - badges, contadores */
+.neelo-number-small {
+  font-family: var(--font-inter), 'Inter', sans-serif;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Títulos de sección */
+.neelo-title {
+  font-weight: 600;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+/* Subtítulos */
+.neelo-subtitle {
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+/* Nombres - personas, propiedades */
+.neelo-name {
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+/* Labels - categorías pequeñas */
+.neelo-label {
+  font-weight: 500;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
+}
+
+/* Texto secundario */
+.neelo-text-secondary {
+  font-size: 0.75rem;
+}
+
+/* ============================================
+   COMPONENTES
+   ============================================ */
+
+/* Card base */
+.neelo-card {
+  background: var(--card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  border: 1px solid rgba(30, 58, 95, 0.06);
+  transition: box-shadow 0.2s ease;
+}
+
+.neelo-card:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+/* Card oscura (banner hero) */
+.neelo-card-dark {
+  background: linear-gradient(135deg, var(--neelo-navy) 0%, var(--neelo-navy-dark) 100%);
+  border-radius: var(--radius-lg);
+  color: white;
+}
+
+/* Badges de estado */
+.neelo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.8125rem;
+}
+
+.neelo-badge-success {
+  background: var(--status-success-bg);
+  color: #166534;
+}
+
+.neelo-badge-warning {
+  background: var(--status-warning-bg);
+  color: #92400e;
+}
+
+.neelo-badge-error {
+  background: var(--status-error-bg);
+  color: #991b1b;
+}
+
+.neelo-badge-neutral {
+  background: var(--neelo-gray);
+  color: var(--neelo-navy);
+}
+
+/* Barra de progreso */
+.neelo-progress {
+  height: 6px;
+  background: var(--neelo-gray);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.neelo-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--neelo-navy) 0%, var(--neelo-navy-light) 100%);
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+/* Skeleton loading */
+.neelo-skeleton {
+  background: linear-gradient(90deg, var(--neelo-gray) 25%, var(--neelo-cream-light) 50%, var(--neelo-gray) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-loading 1.5s ease-in-out infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes skeleton-loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ============================================
+   ANIMACIONES
+   ============================================ */
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out forwards;
+}
+
+.stagger-children > * {
+  animation: fadeIn 0.4s ease-out forwards;
+  opacity: 0;
+}
+
+.stagger-children > *:nth-child(1) { animation-delay: 0.05s; }
+.stagger-children > *:nth-child(2) { animation-delay: 0.1s; }
+.stagger-children > *:nth-child(3) { animation-delay: 0.15s; }
+.stagger-children > *:nth-child(4) { animation-delay: 0.2s; }
+
+/* ============================================
+   SCROLLBAR
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--neelo-gray);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--neelo-gray-dark);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--neelo-gold);
+}

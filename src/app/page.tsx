@@ -1,0 +1,575 @@
+'use client'
+
+import { useState, useEffect, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
+import { supabase } from '@/lib/supabase'
+import type { Payment, Property } from '@/types/database'
+import { PaymentsTable } from '@/components/payments-table'
+import { PaymentFilters } from '@/components/payment-filters'
+import { PaymentStats } from '@/components/payment-stats'
+import { EditPaymentDialog } from '@/components/edit-payment-dialog'
+import { PinConfirmationDialog } from '@/components/pin-confirmation-dialog'
+import { SettingsDialog } from '@/components/settings-dialog'
+import { Toaster } from '@/components/ui/sonner'
+import { toast } from 'sonner'
+import { Building2, RefreshCw, Send, CreditCard, Settings, LogOut, Loader2 } from 'lucide-react'
+
+// Payment already has all the denormalized fields we need
+export type PaymentWithDetails = Payment
+
+export type Filters = {
+  status: string
+  property: string
+  search: string
+  dateFrom: string
+  dateTo: string
+  year: string
+  showCollaborators: boolean
+}
+
+export default function Home() {
+  const router = useRouter()
+  const [payments, setPayments] = useState<PaymentWithDetails[]>([])
+  const [properties, setProperties] = useState<Property[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [selectedPayment, setSelectedPayment] = useState<PaymentWithDetails | null>(null)
+  const [isEditOpen, setIsEditOpen] = useState(false)
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+  const [selectedPaymentIds, setSelectedPaymentIds] = useState<Set<string>>(new Set())
+  const [sendingLinks, setSendingLinks] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [chargePin, setChargePin] = useState('1234')
+  const [filters, setFilters] = useState<Filters>({
+    status: 'all',
+    property: 'all',
+    search: '',
+    dateFrom: '',
+    dateTo: '',
+    year: new Date().getFullYear().toString(),
+    showCollaborators: false
+  })
+
+  const fetchPayments = useCallback(async () => {
+    setLoading(true)
+    try {
+      // Fetch payments
+      let query = supabase
+        .from('payments')
+        .select('*')
+        .order('payment_date', { ascending: true })
+
+      // Apply server-side filters for status
+      // Get current month boundaries
+      const today = new Date()
+      const currentYear = today.getFullYear()
+      const currentMonth = today.getMonth()
+
+      // First day of current month (YYYY-MM-01)
+      const firstDayOfMonth = new Date(currentYear, currentMonth, 1).toISOString().split('T')[0]
+      // First day of next month
+      const firstDayOfNextMonth = new Date(currentYear, currentMonth + 1, 1).toISOString().split('T')[0]
+
+      if (filters.status === 'pending') {
+        // "Pendiente" = pending status with date in current month
+        query = query.eq('status', 'pending').gte('payment_date', firstDayOfMonth).lt('payment_date', firstDayOfNextMonth)
+      } else if (filters.status === 'overdue') {
+        // "Vencido" = pending status with date in past months
+        query = query.eq('status', 'pending').lt('payment_date', firstDayOfMonth)
+      } else if (filters.status === 'future') {
+        // "Futuro" = pending status with date in future months
+        query = query.eq('status', 'pending').gte('payment_date', firstDayOfNextMonth)
+      } else if (filters.status !== 'all') {
+        // For 'paid', 'cancelled', etc. - direct match
+        query = query.eq('status', filters.status)
+      }
+      if (filters.year !== 'all') {
+        query = query.eq('payment_year', parseInt(filters.year))
+      }
+      if (filters.dateFrom) {
+        query = query.gte('payment_date', filters.dateFrom)
+      }
+      if (filters.dateTo) {
+        query = query.lte('payment_date', filters.dateTo)
+      }
+
+      const { data: paymentsData, error: paymentsError } = await query
+      if (paymentsError) throw paymentsError
+
+      let filteredData = (paymentsData || []) as PaymentWithDetails[]
+
+      // If we need to filter by collaborators, fetch customers
+      if (!filters.showCollaborators) {
+        const { data: customersData } = await supabase
+          .from('customers')
+          .select('external_id, customer_type')
+          .eq('customer_type', 'colaborador')
+
+        if (customersData && customersData.length > 0) {
+          const collaboratorIds = new Set(customersData.map(c => c.external_id))
+          filteredData = filteredData.filter(p => !collaboratorIds.has(p.external_guest_id))
+        }
+      }
+
+      // Client-side filters
+      if (filters.search) {
+        const searchLower = filters.search.toLowerCase()
+        filteredData = filteredData.filter(p =>
+          p.guest_name?.toLowerCase().includes(searchLower) ||
+          p.listing_nickname?.toLowerCase().includes(searchLower) ||
+          p.external_reservation_id?.toLowerCase().includes(searchLower)
+        )
+      }
+      if (filters.property !== 'all') {
+        filteredData = filteredData.filter(p =>
+          p.external_listing_id === filters.property
+        )
+      }
+
+      setPayments(filteredData)
+    } catch (error) {
+      console.error('Error fetching payments:', error)
+      toast.error('Error cargando pagos')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [filters])
+
+  const fetchProperties = async () => {
+    const { data } = await supabase
+      .from('properties')
+      .select('*')
+      .order('nickname')
+    if (data) setProperties(data)
+  }
+
+  const fetchSettings = async () => {
+    try {
+      const response = await fetch('/api/settings')
+      if (response.ok) {
+        const data = await response.json()
+        if (data.charge_pin) {
+          setChargePin(data.charge_pin)
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching settings:', error)
+    }
+  }
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+      router.replace('/login')
+    } catch (error) {
+      console.error('Logout error:', error)
+    }
+  }
+
+  useEffect(() => {
+    fetchProperties()
+    fetchSettings()
+  }, [])
+
+  useEffect(() => {
+    fetchPayments()
+  }, [fetchPayments])
+
+  const handleRefresh = () => {
+    setRefreshing(true)
+    fetchPayments()
+  }
+
+  const handleSync = async () => {
+    setSyncing(true)
+    toast.info('Sincronizando base de datos... Esto puede tardar unos minutos.')
+
+    try {
+      const response = await fetch('/api/sync', {
+        method: 'GET',
+      })
+
+      if (response.ok) {
+        toast.success('Base de datos sincronizada correctamente')
+        // Recargar los pagos después de sincronizar
+        fetchPayments()
+      } else {
+        const data = await response.json()
+        throw new Error(data.error || 'Error en la sincronización')
+      }
+    } catch (error) {
+      console.error('Error syncing:', error)
+      toast.error('Error sincronizando la base de datos')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  const handleEditPayment = (payment: PaymentWithDetails) => {
+    setSelectedPayment(payment)
+    setIsEditOpen(true)
+  }
+
+  const handleUpdatePayment = async (id: string, updates: Partial<Payment>) => {
+    try {
+      const { error } = await supabase
+        .from('payments')
+        .update(updates)
+        .eq('id', id)
+
+      if (error) throw error
+
+      toast.success('Pago actualizado correctamente')
+      setIsEditOpen(false)
+      fetchPayments()
+    } catch (error) {
+      console.error('Error updating payment:', error)
+      toast.error('Error actualizando pago')
+    }
+  }
+
+  const handleStatusChange = async (id: string, newStatus: string) => {
+    await handleUpdatePayment(id, { status: newStatus })
+  }
+
+  const handleSelectionChange = (paymentId: string, selected: boolean) => {
+    setSelectedPaymentIds(prev => {
+      const newSet = new Set(prev)
+      if (selected) {
+        newSet.add(paymentId)
+      } else {
+        newSet.delete(paymentId)
+      }
+      return newSet
+    })
+  }
+
+  const handleSelectAll = (selected: boolean) => {
+    if (selected) {
+      const allIds = new Set(payments.map(p => p.id))
+      setSelectedPaymentIds(allIds)
+    } else {
+      setSelectedPaymentIds(new Set())
+    }
+  }
+
+  const handleSendLinks = async () => {
+    if (selectedPaymentIds.size === 0) {
+      toast.error('Selecciona al menos un pago')
+      return
+    }
+
+    setSendingLinks(true)
+    try {
+      // Get selected payments
+      const selectedPayments = payments.filter(p => selectedPaymentIds.has(p.id))
+
+      // Get unique reservation IDs to fetch dates
+      const reservationIds = [...new Set(selectedPayments.map(p => p.reservation_id))]
+
+      // Fetch reservation dates and customer_id from Supabase
+      const { data: reservationsData } = await supabase
+        .from('reservations')
+        .select('id, start_date, end_date, customer_id')
+        .in('id', reservationIds)
+
+      // Get unique customer IDs to fetch emails
+      const customerIds = [...new Set(reservationsData?.map(r => r.customer_id).filter((id): id is string => id !== null) || [])]
+
+      // Fetch customer emails
+      const { data: customersData } = await supabase
+        .from('customers')
+        .select('id, email')
+        .in('id', customerIds)
+
+      // Create maps for quick lookup
+      const customerEmails = new Map(
+        customersData?.map(c => [c.id, c.email]) || []
+      )
+
+      const reservationDates = new Map(
+        reservationsData?.map(r => [r.id, {
+          start_date: r.start_date,
+          end_date: r.end_date,
+          customer_id: r.customer_id
+        }]) || []
+      )
+
+      // Build payload with all required fields
+      const selectedPaymentsData = selectedPayments.map(p => {
+        const reservationInfo = reservationDates.get(p.reservation_id)
+        const customerEmail = reservationInfo?.customer_id
+          ? customerEmails.get(reservationInfo.customer_id)
+          : null
+        return {
+          payment_id: p.id,
+          reservation_id: p.reservation_id,
+          due_date: p.payment_date,
+          amount_cents: Math.round((p.payment_total || 0) * 100),
+          status: p.status,
+          payment_month: p.payment_number,
+          is_initial_payment: p.is_first_payment,
+          source: p.source,
+          property_name: p.listing_nickname,
+          reservation_external_id: p.external_reservation_id,
+          external_ref_reservation: p.external_reservation_id,
+          fees_cents: Math.round((p.management_fee || 0) * 100),
+          deposit_cents: Math.round((p.security_deposit || 0) * 100),
+          monthly_rent_cents: Math.round((p.monthly_rate || 0) * 100),
+          cleaning_fee_cents: Math.round((p.cleaning_fee || 0) * 100),
+          guest_name: p.guest_name,
+          external_guest_id: p.external_guest_id,
+          customer_email: customerEmail,
+          check_in_date: reservationInfo?.start_date || null,
+          check_out_date: reservationInfo?.end_date || null,
+          reservation_total: p.reservation_total,
+          payment_link: `https://payments.neelo.homes/?id=${p.reservation_id}`
+        }
+      })
+
+      const response = await fetch('/api/send-links', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(selectedPaymentsData)
+      })
+
+      if (response.ok) {
+        toast.success(`Links enviados para ${selectedPaymentIds.size} pago(s)`)
+        setSelectedPaymentIds(new Set())
+      } else {
+        throw new Error('Error en la respuesta del servidor')
+      }
+    } catch (error) {
+      console.error('Error sending links:', error)
+      toast.error('Error enviando links')
+    } finally {
+      setSendingLinks(false)
+    }
+  }
+
+  const [charging, setCharging] = useState(false)
+  const [showPinDialog, setShowPinDialog] = useState(false)
+
+  const handleCobrarClick = () => {
+    if (selectedPaymentIds.size === 0) {
+      toast.error('Selecciona al menos un pago')
+      return
+    }
+    setShowPinDialog(true)
+  }
+
+  const handleCobrar = async () => {
+    setCharging(true)
+    const selectedPaymentsData = payments.filter(p => selectedPaymentIds.has(p.id))
+
+    let successCount = 0
+    let errorCount = 0
+
+    for (const payment of selectedPaymentsData) {
+      try {
+        const response = await fetch('/api/charge', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            paymentId: payment.id,
+            reservationId: payment.reservation_id
+          })
+        })
+
+        if (response.ok) {
+          successCount++
+        } else {
+          errorCount++
+          const data = await response.json()
+          console.error(`Error charging payment ${payment.id}:`, data)
+        }
+      } catch (error) {
+        errorCount++
+        console.error(`Error charging payment ${payment.id}:`, error)
+      }
+    }
+
+    if (successCount > 0) {
+      toast.success(`${successCount} cobro(s) procesado(s) correctamente`)
+      fetchPayments() // Refresh to see updated statuses
+    }
+    if (errorCount > 0) {
+      toast.error(`${errorCount} cobro(s) fallido(s)`)
+    }
+
+    setSelectedPaymentIds(new Set())
+    setCharging(false)
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--background)]">
+      <Toaster position="top-right" richColors />
+
+      {/* Header */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[rgba(30,58,95,0.08)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <div className="flex items-center gap-2">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-[var(--neelo-navy)] to-[var(--neelo-navy-dark)]">
+                <Building2 className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h1 className="neelo-title text-xl">neelo</h1>
+                <span className="neelo-label">Payments</span>
+              </div>
+            </div>
+
+            {/* Right side */}
+            <div className="flex items-center gap-2">
+              {/* Selected count badge */}
+              {selectedPaymentIds.size > 0 && (
+                <span className="px-2.5 py-1 rounded-full neelo-number-small bg-[var(--neelo-navy)] text-white">
+                  {selectedPaymentIds.size} seleccionado{selectedPaymentIds.size > 1 ? 's' : ''}
+                </span>
+              )}
+
+              {/* Enviar Link button */}
+              <button
+                onClick={handleSendLinks}
+                disabled={sendingLinks || selectedPaymentIds.size === 0}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all bg-[var(--status-info)] text-white hover:bg-[var(--status-info-text)] disabled:opacity-50 disabled:cursor-not-allowed min-w-[44px] justify-center"
+              >
+                {sendingLinks ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {sendingLinks ? 'Enviando...' : 'Enviar link'}
+                </span>
+              </button>
+
+              {/* Cobrar button */}
+              <button
+                onClick={handleCobrarClick}
+                disabled={charging || selectedPaymentIds.size === 0}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all bg-[var(--status-success)] text-white hover:bg-[var(--status-success-text)] disabled:opacity-50 disabled:cursor-not-allowed min-w-[44px] justify-center"
+              >
+                {charging ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CreditCard className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">
+                  {charging ? 'Cobrando...' : 'Cobrar'}
+                </span>
+              </button>
+
+              {/* Divider */}
+              <div className="w-px h-6 bg-[var(--neelo-gray-dark)]" />
+
+              {/* Sync button */}
+              <button
+                onClick={handleSync}
+                disabled={syncing}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all ${syncing
+                  ? 'bg-[var(--neelo-navy)] text-white'
+                  : 'text-[var(--neelo-navy)] hover:bg-[var(--neelo-cream)]'
+                  }`}
+              >
+                <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{syncing ? 'Sincronizando...' : 'Sincronizar'}</span>
+              </button>
+
+              {/* Date */}
+              <div className="neelo-name px-3 py-2 rounded-lg text-[var(--neelo-navy)] bg-[var(--neelo-cream-light)]">
+                {new Date().toLocaleDateString('es-ES', {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'short'
+                })}
+              </div>
+
+              {/* Divider */}
+              <div className="w-px h-6 bg-[var(--neelo-gray-dark)]" />
+
+              {/* Settings button */}
+              <button
+                onClick={() => setIsSettingsOpen(true)}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all text-[var(--neelo-navy)] hover:bg-[var(--neelo-cream)]"
+                title="Ajustes"
+              >
+                <Settings className="w-4 h-4" />
+                <span className="hidden sm:inline">Ajustes</span>
+              </button>
+
+              {/* Logout button */}
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all text-[var(--neelo-navy)] hover:bg-red-50 hover:text-red-600"
+                title="Cerrar sesion"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Stats */}
+        <PaymentStats payments={payments} loading={loading} />
+
+        {/* Filters */}
+        <PaymentFilters
+          filters={filters}
+          setFilters={setFilters}
+          properties={properties}
+        />
+
+        {/* Table */}
+        <PaymentsTable
+          payments={payments}
+          loading={loading}
+          onEdit={handleEditPayment}
+          onStatusChange={handleStatusChange}
+          selectedPayments={selectedPaymentIds}
+          onSelectionChange={handleSelectionChange}
+          onSelectAll={handleSelectAll}
+        />
+      </main>
+
+      {/* Edit Dialog */}
+      <EditPaymentDialog
+        payment={selectedPayment}
+        open={isEditOpen}
+        onOpenChange={setIsEditOpen}
+        onSave={handleUpdatePayment}
+      />
+
+      {/* PIN Confirmation Dialog */}
+      <PinConfirmationDialog
+        open={showPinDialog}
+        onOpenChange={setShowPinDialog}
+        onConfirm={handleCobrar}
+        title="Confirmar Cobro"
+        description={`Vas a cobrar ${selectedPaymentIds.size} pago(s)`}
+        pin={chargePin}
+      />
+
+      {/* Settings Dialog */}
+      <SettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={(open) => {
+          setIsSettingsOpen(open)
+          if (!open) {
+            // Refresh PIN when settings dialog closes
+            fetchSettings()
+          }
+        }}
+      />
+    </div>
+  )
+}
