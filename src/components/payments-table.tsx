@@ -16,7 +16,10 @@ import {
   Calendar,
   User,
   Euro,
-  Sparkles
+  Sparkles,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react'
 import type { PaymentWithDetails } from '@/app/page'
 
@@ -137,6 +140,14 @@ const getStatusConfig = (status: string | null, paymentDate: string) => {
 
 const ITEMS_PER_PAGE = 25
 
+type SortColumn = 'date' | 'guest' | 'property' | 'payment_number' | 'amount' | 'status'
+type SortDirection = 'asc' | 'desc'
+
+interface SortConfig {
+  column: SortColumn
+  direction: SortDirection
+}
+
 export function PaymentsTable({
   payments,
   loading,
@@ -147,15 +158,86 @@ export function PaymentsTable({
   onSelectAll
 }: PaymentsTableProps) {
   const [currentPage, setCurrentPage] = useState(1)
+  const [sortConfig, setSortConfig] = useState<SortConfig | null>(null)
 
   useEffect(() => {
     setCurrentPage(1)
   }, [payments.length])
 
-  const totalPages = Math.ceil(payments.length / ITEMS_PER_PAGE)
+  // Sorting function
+  const handleSort = (column: SortColumn) => {
+    setSortConfig(prev => {
+      if (prev?.column === column) {
+        // Toggle direction or reset
+        if (prev.direction === 'asc') {
+          return { column, direction: 'desc' }
+        } else {
+          return null // Reset sorting
+        }
+      }
+      return { column, direction: 'asc' }
+    })
+    setCurrentPage(1) // Reset to first page when sorting
+  }
+
+  // Get sort icon for a column
+  const getSortIcon = (column: SortColumn) => {
+    if (sortConfig?.column !== column) {
+      return <ArrowUpDown className="w-3 h-3 opacity-40" />
+    }
+    if (sortConfig.direction === 'asc') {
+      return <ArrowUp className="w-3 h-3" />
+    }
+    return <ArrowDown className="w-3 h-3" />
+  }
+
+  // Sort payments
+  const sortedPayments = [...payments].sort((a, b) => {
+    if (!sortConfig) return 0
+
+    const { column, direction } = sortConfig
+    const multiplier = direction === 'asc' ? 1 : -1
+
+    switch (column) {
+      case 'date':
+        return multiplier * (new Date(a.payment_date).getTime() - new Date(b.payment_date).getTime())
+      case 'guest':
+        return multiplier * (a.guest_name || '').localeCompare(b.guest_name || '')
+      case 'property':
+        return multiplier * (a.listing_nickname || '').localeCompare(b.listing_nickname || '')
+      case 'payment_number':
+        return multiplier * ((a.payment_number || 0) - (b.payment_number || 0))
+      case 'amount':
+        return multiplier * ((a.payment_total || 0) - (b.payment_total || 0))
+      case 'status': {
+        // Order: Vencido > Pendiente > Futuro > Pagado > Cancelado
+        const getStatusOrder = (payment: PaymentWithDetails) => {
+          const status = payment.status?.toLowerCase()
+          const paymentDate = new Date(payment.payment_date)
+          const today = new Date()
+          const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+          const firstDayOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
+
+          if (status === 'paid') return 4
+          if (status === 'cancelled') return 5
+          if (status === 'pending') {
+            if (paymentDate < firstDayOfMonth) return 1 // Vencido
+            if (paymentDate >= firstDayOfNextMonth) return 3 // Futuro
+            return 2 // Pendiente
+          }
+          return 6
+        }
+        return multiplier * (getStatusOrder(a) - getStatusOrder(b))
+      }
+      default:
+        return 0
+    }
+  })
+
+  const totalPages = Math.ceil(sortedPayments.length / ITEMS_PER_PAGE)
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
   const endIndex = startIndex + ITEMS_PER_PAGE
-  const currentPayments = payments.slice(startIndex, endIndex)
+  const currentPayments = sortedPayments.slice(startIndex, endIndex)
 
   const allCurrentSelected = currentPayments.length > 0 && currentPayments.every(p => selectedPayments.has(p.id))
   const someSelected = selectedPayments.size > 0
@@ -252,34 +334,70 @@ export function PaymentsTable({
                 </button>
               </th>
               <th className="px-4 py-3 text-left">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('date')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'date' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Fecha
-                </span>
+                  {getSortIcon('date')}
+                </button>
               </th>
               <th className="px-4 py-3 text-left">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('guest')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'guest' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Huésped
-                </span>
+                  {getSortIcon('guest')}
+                </button>
               </th>
               <th className="px-4 py-3 text-left">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('property')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'property' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Propiedad
-                </span>
+                  {getSortIcon('property')}
+                </button>
               </th>
               <th className="px-4 py-3 text-center">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('payment_number')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'payment_number' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Nº
-                </span>
+                  {getSortIcon('payment_number')}
+                </button>
               </th>
               <th className="px-4 py-3 text-right">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('amount')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'amount' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Importe
-                </span>
+                  {getSortIcon('amount')}
+                </button>
               </th>
               <th className="px-4 py-3 text-center">
-                <span className="text-[0.625rem] font-semibold uppercase tracking-wider text-[var(--neelo-text-muted)]">
+                <button
+                  onClick={() => handleSort('status')}
+                  className={`inline-flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-wider transition-colors hover:text-[var(--neelo-navy)] ${
+                    sortConfig?.column === 'status' ? 'text-[var(--neelo-navy)]' : 'text-[var(--neelo-text-muted)]'
+                  }`}
+                >
                   Estado
-                </span>
+                  {getSortIcon('status')}
+                </button>
               </th>
               <th className="w-12 px-4 py-3"></th>
             </tr>
@@ -407,7 +525,7 @@ export function PaymentsTable({
       {totalPages > 1 && (
         <div className="px-5 py-3 flex items-center justify-between border-t border-[var(--neelo-gray)] bg-[var(--neelo-cream-light)]">
           <p className="text-xs text-[var(--neelo-text-muted)]">
-            {startIndex + 1}-{Math.min(endIndex, payments.length)} de {payments.length}
+            {startIndex + 1}-{Math.min(endIndex, sortedPayments.length)} de {sortedPayments.length}
           </p>
 
           <div className="flex items-center gap-1">

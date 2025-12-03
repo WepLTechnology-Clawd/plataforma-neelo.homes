@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import type { Payment, Property } from '@/types/database'
+import type { Payment } from '@/types/database'
 import { PaymentsTable } from '@/components/payments-table'
 import { PaymentFilters } from '@/components/payment-filters'
 import { PaymentStats } from '@/components/payment-stats'
@@ -12,14 +12,14 @@ import { PinConfirmationDialog } from '@/components/pin-confirmation-dialog'
 import { SettingsDialog } from '@/components/settings-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
-import { Building2, RefreshCw, Send, CreditCard, Settings, LogOut, Loader2 } from 'lucide-react'
+import { Building2, RefreshCw, Send, CreditCard, Settings, LogOut, Loader2, Download } from 'lucide-react'
 
 // Payment already has all the denormalized fields we need
 export type PaymentWithDetails = Payment
 
 export type Filters = {
   status: string
-  property: string
+  month: string
   search: string
   dateFrom: string
   dateTo: string
@@ -30,7 +30,6 @@ export type Filters = {
 export default function Home() {
   const router = useRouter()
   const [payments, setPayments] = useState<PaymentWithDetails[]>([])
-  const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [selectedPayment, setSelectedPayment] = useState<PaymentWithDetails | null>(null)
@@ -42,7 +41,7 @@ export default function Home() {
   const [chargePin, setChargePin] = useState('1234')
   const [filters, setFilters] = useState<Filters>({
     status: 'all',
-    property: 'all',
+    month: 'all',
     search: '',
     dateFrom: '',
     dateTo: '',
@@ -120,10 +119,12 @@ export default function Home() {
           p.external_reservation_id?.toLowerCase().includes(searchLower)
         )
       }
-      if (filters.property !== 'all') {
-        filteredData = filteredData.filter(p =>
-          p.external_listing_id === filters.property
-        )
+      if (filters.month !== 'all') {
+        const monthNum = parseInt(filters.month)
+        filteredData = filteredData.filter(p => {
+          const paymentDate = new Date(p.payment_date)
+          return paymentDate.getMonth() + 1 === monthNum
+        })
       }
 
       setPayments(filteredData)
@@ -135,14 +136,6 @@ export default function Home() {
       setRefreshing(false)
     }
   }, [filters])
-
-  const fetchProperties = async () => {
-    const { data } = await supabase
-      .from('properties')
-      .select('*')
-      .order('nickname')
-    if (data) setProperties(data)
-  }
 
   const fetchSettings = async () => {
     try {
@@ -168,7 +161,6 @@ export default function Home() {
   }
 
   useEffect(() => {
-    fetchProperties()
     fetchSettings()
   }, [])
 
@@ -406,6 +398,98 @@ export default function Home() {
     setCharging(false)
   }
 
+  const handleExport = () => {
+    if (payments.length === 0) {
+      toast.error('No hay pagos para exportar')
+      return
+    }
+
+    // Get status label based on payment date and status
+    const getStatusLabel = (payment: PaymentWithDetails) => {
+      const status = payment.status?.toLowerCase()
+      const paymentDate = new Date(payment.payment_date)
+      const today = new Date()
+      const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+      const firstDayOfNextMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
+
+      if (status === 'paid') return 'Pagado'
+      if (status === 'cancelled') return 'Cancelado'
+      if (status === 'pending') {
+        if (paymentDate < firstDayOfMonth) return 'Vencido'
+        if (paymentDate >= firstDayOfNextMonth) return 'Futuro'
+        return 'Pendiente'
+      }
+      return status || 'Sin estado'
+    }
+
+    // CSV headers
+    const headers = [
+      'Fecha',
+      'Huésped',
+      'ID Reserva',
+      'Propiedad',
+      'Nº Pago',
+      'Total Pagos',
+      'Mensualidad',
+      'Limpieza',
+      'Fianza',
+      'Gestión',
+      'Total',
+      'Estado'
+    ]
+
+    // CSV rows
+    const rows = payments.map(p => [
+      new Date(p.payment_date).toLocaleDateString('es-ES'),
+      p.guest_name || '',
+      p.external_reservation_id || '',
+      p.listing_nickname || '',
+      p.payment_number?.toString() || '',
+      p.total_payments?.toString() || '',
+      (p.monthly_rate || 0).toFixed(2),
+      (p.cleaning_fee || 0).toFixed(2),
+      (p.security_deposit || 0).toFixed(2),
+      (p.management_fee || 0).toFixed(2),
+      (p.payment_total || 0).toFixed(2),
+      getStatusLabel(p)
+    ])
+
+    // Build CSV content
+    const csvContent = [
+      headers.join(';'),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(';'))
+    ].join('\n')
+
+    // Add BOM for Excel compatibility with special characters
+    const BOM = '\uFEFF'
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' })
+
+    // Create download link
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+
+    // Generate filename with current date and active filters info
+    const today = new Date()
+    const dateStr = today.toISOString().split('T')[0]
+    let filename = `pagos_${dateStr}`
+    if (filters.year !== 'all') filename += `_${filters.year}`
+    if (filters.month !== 'all') {
+      const monthNames = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+      filename += `_${monthNames[parseInt(filters.month) - 1]}`
+    }
+    if (filters.status !== 'all') filename += `_${filters.status}`
+    filename += '.csv'
+
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    toast.success(`Exportados ${payments.length} pagos`)
+  }
+
   return (
     <div className="min-h-screen bg-[var(--background)]">
       <Toaster position="top-right" richColors />
@@ -482,6 +566,17 @@ export default function Home() {
                 <span className="hidden sm:inline">{syncing ? 'Sincronizando...' : 'Sincronizar'}</span>
               </button>
 
+              {/* Export button */}
+              <button
+                onClick={handleExport}
+                disabled={payments.length === 0}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg neelo-name transition-all text-[var(--neelo-navy)] hover:bg-[var(--neelo-cream)] disabled:opacity-50 disabled:cursor-not-allowed"
+                title="Exportar a CSV"
+              >
+                <Download className="w-4 h-4" />
+                <span className="hidden sm:inline">Exportar</span>
+              </button>
+
               {/* Date */}
               <div className="neelo-name px-3 py-2 rounded-lg text-[var(--neelo-navy)] bg-[var(--neelo-cream-light)]">
                 {new Date().toLocaleDateString('es-ES', {
@@ -526,7 +621,6 @@ export default function Home() {
         <PaymentFilters
           filters={filters}
           setFilters={setFilters}
-          properties={properties}
         />
 
         {/* Table */}

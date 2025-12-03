@@ -1,31 +1,41 @@
 'use client'
 
-import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Search,
   X,
-  Building2,
   Users,
   Calendar,
   CheckCircle,
   Clock,
   AlertTriangle,
   XCircle,
-  Filter,
-  ChevronDown
+  Filter
 } from 'lucide-react'
-import type { Property } from '@/types/database'
 import type { Filters } from '@/app/page'
 
 interface PaymentFiltersProps {
   filters: Filters
   setFilters: (filters: Filters) => void
-  properties: Property[]
 }
 
 const YEARS = ['2024', '2025', '2026']
+
+const MONTHS = [
+  { value: '1', label: 'Enero' },
+  { value: '2', label: 'Febrero' },
+  { value: '3', label: 'Marzo' },
+  { value: '4', label: 'Abril' },
+  { value: '5', label: 'Mayo' },
+  { value: '6', label: 'Junio' },
+  { value: '7', label: 'Julio' },
+  { value: '8', label: 'Agosto' },
+  { value: '9', label: 'Septiembre' },
+  { value: '10', label: 'Octubre' },
+  { value: '11', label: 'Noviembre' },
+  { value: '12', label: 'Diciembre' },
+]
 
 const STATUS_CONFIG = {
   all: { label: 'Todos', icon: Filter, color: 'bg-[var(--neelo-gray)]', textColor: 'text-[var(--neelo-navy)]' },
@@ -36,13 +46,11 @@ const STATUS_CONFIG = {
   cancelled: { label: 'Cancelado', icon: XCircle, color: 'bg-gray-400', textColor: 'text-gray-500' },
 }
 
-export function PaymentFilters({ filters, setFilters, properties }: PaymentFiltersProps) {
-  const [isExpanded, setIsExpanded] = useState(false)
-
+export function PaymentFilters({ filters, setFilters }: PaymentFiltersProps) {
   const handleClearFilters = () => {
     setFilters({
       status: 'all',
-      property: 'all',
+      month: 'all',
       search: '',
       dateFrom: '',
       dateTo: '',
@@ -53,7 +61,7 @@ export function PaymentFilters({ filters, setFilters, properties }: PaymentFilte
 
   const activeFilters = [
     filters.status !== 'all' && STATUS_CONFIG[filters.status as keyof typeof STATUS_CONFIG]?.label,
-    filters.property !== 'all' && properties.find(p => p.external_id === filters.property)?.nickname,
+    filters.month !== 'all' && MONTHS.find(m => m.value === filters.month)?.label,
     filters.search && `"${filters.search}"`,
     filters.showCollaborators && 'Colaboradores',
     filters.year !== 'all' && filters.year !== new Date().getFullYear().toString() && filters.year,
@@ -131,29 +139,29 @@ export function PaymentFilters({ filters, setFilters, properties }: PaymentFilte
         {/* Divider */}
         <div className="w-px h-8 bg-[var(--neelo-gray)]" />
 
-        {/* Property Select */}
-        <Select value={filters.property} onValueChange={(v) => setFilters({ ...filters, property: v })}>
+        {/* Month Select */}
+        <Select value={filters.month} onValueChange={(v) => setFilters({ ...filters, month: v })}>
           <SelectTrigger
-            className={`h-10 w-[160px] border-0 rounded-xl text-sm transition-all ${filters.property !== 'all'
+            className={`h-10 w-[140px] border-0 rounded-xl text-sm transition-all ${filters.month !== 'all'
                 ? 'bg-[var(--neelo-navy)] text-white'
                 : 'bg-[var(--neelo-cream-light)] text-[var(--neelo-navy)]'
               }`}
           >
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4" />
-              <SelectValue placeholder="Propiedad" />
+              <Calendar className="w-4 h-4" />
+              <SelectValue placeholder="Mes" />
             </div>
           </SelectTrigger>
           <SelectContent className="rounded-xl border-0 shadow-lg max-h-64">
             <SelectItem value="all" className="rounded-lg text-sm">
               <span className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[var(--neelo-gray-dark)]" />
-                Todas
+                <Calendar className="w-4 h-4 text-[var(--neelo-gray-dark)]" />
+                Todos
               </span>
             </SelectItem>
-            {properties.map((p) => (
-              <SelectItem key={p.id} value={p.external_id} className="rounded-lg text-sm">
-                {p.nickname || p.name}
+            {MONTHS.map((m) => (
+              <SelectItem key={m.value} value={m.value} className="rounded-lg text-sm">
+                {m.label}
               </SelectItem>
             ))}
           </SelectContent>
