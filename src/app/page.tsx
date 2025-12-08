@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
 import type { Payment } from '@/types/database'
 import { PaymentsTable } from '@/components/payments-table'
 import { PaymentFilters } from '@/components/payment-filters'
@@ -52,61 +51,28 @@ export default function Home() {
   const fetchPayments = useCallback(async () => {
     setLoading(true)
     try {
-      // Fetch payments
-      let query = supabase
-        .from('payments')
-        .select('*')
-        .order('payment_date', { ascending: true })
+      // Build query params for API
+      const params = new URLSearchParams()
+      if (filters.status !== 'all') params.set('status', filters.status)
+      if (filters.year !== 'all') params.set('year', filters.year)
+      if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
+      if (filters.dateTo) params.set('dateTo', filters.dateTo)
 
-      // Apply server-side filters for status
-      // Get current month boundaries
-      const today = new Date()
-      const currentYear = today.getFullYear()
-      const currentMonth = today.getMonth()
+      // Fetch payments via API
+      const response = await fetch(`/api/payments?${params.toString()}`)
+      if (!response.ok) throw new Error('Error fetching payments')
 
-      // First day of current month (YYYY-MM-01)
-      const firstDayOfMonth = new Date(currentYear, currentMonth, 1).toISOString().split('T')[0]
-      // First day of next month
-      const firstDayOfNextMonth = new Date(currentYear, currentMonth + 1, 1).toISOString().split('T')[0]
+      let filteredData = (await response.json()) as PaymentWithDetails[]
 
-      if (filters.status === 'pending') {
-        // "Pendiente" = pending status with date in current month
-        query = query.eq('status', 'pending').gte('payment_date', firstDayOfMonth).lt('payment_date', firstDayOfNextMonth)
-      } else if (filters.status === 'overdue') {
-        // "Vencido" = pending status with date in past months
-        query = query.eq('status', 'pending').lt('payment_date', firstDayOfMonth)
-      } else if (filters.status === 'future') {
-        // "Futuro" = pending status with date in future months
-        query = query.eq('status', 'pending').gte('payment_date', firstDayOfNextMonth)
-      } else if (filters.status !== 'all') {
-        // For 'paid', 'cancelled', etc. - direct match
-        query = query.eq('status', filters.status)
-      }
-      if (filters.year !== 'all') {
-        query = query.eq('payment_year', parseInt(filters.year))
-      }
-      if (filters.dateFrom) {
-        query = query.gte('payment_date', filters.dateFrom)
-      }
-      if (filters.dateTo) {
-        query = query.lte('payment_date', filters.dateTo)
-      }
-
-      const { data: paymentsData, error: paymentsError } = await query
-      if (paymentsError) throw paymentsError
-
-      let filteredData = (paymentsData || []) as PaymentWithDetails[]
-
-      // If we need to filter by collaborators, fetch customers
+      // If we need to filter by collaborators, fetch customers via API
       if (!filters.showCollaborators) {
-        const { data: customersData } = await supabase
-          .from('customers')
-          .select('external_id, customer_type')
-          .eq('customer_type', 'colaborador')
-
-        if (customersData && customersData.length > 0) {
-          const collaboratorIds = new Set(customersData.map(c => c.external_id))
-          filteredData = filteredData.filter(p => !collaboratorIds.has(p.external_guest_id))
+        const customersResponse = await fetch('/api/customers?customer_type=colaborador')
+        if (customersResponse.ok) {
+          const customersData = await customersResponse.json()
+          if (customersData && customersData.length > 0) {
+            const collaboratorIds = new Set(customersData.map((c: { external_id: string }) => c.external_id))
+            filteredData = filteredData.filter(p => !collaboratorIds.has(p.external_guest_id))
+          }
         }
       }
 
@@ -205,12 +171,13 @@ export default function Home() {
 
   const handleUpdatePayment = async (id: string, updates: Partial<Payment>) => {
     try {
-      const { error } = await supabase
-        .from('payments')
-        .update(updates)
-        .eq('id', id)
+      const response = await fetch(`/api/payments/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      })
 
-      if (error) throw error
+      if (!response.ok) throw new Error('Error updating payment')
 
       toast.success('Pago actualizado correctamente')
       setIsEditOpen(false)
@@ -260,32 +227,29 @@ export default function Home() {
       // Get unique reservation IDs to fetch dates
       const reservationIds = [...new Set(selectedPayments.map(p => p.reservation_id))]
 
-      // Fetch reservation dates and customer_id from Supabase
-      const { data: reservationsData } = await supabase
-        .from('reservations')
-        .select('id, start_date, end_date, customer_id')
-        .in('id', reservationIds)
+      // Fetch reservation dates and customer_id via API
+      const reservationsResponse = await fetch(`/api/reservations?ids=${reservationIds.join(',')}`)
+      const reservationsData = reservationsResponse.ok ? await reservationsResponse.json() : []
 
       // Get unique customer IDs to fetch emails
-      const customerIds = [...new Set(reservationsData?.map(r => r.customer_id).filter((id): id is string => id !== null) || [])]
+      const customerIds = [...new Set(reservationsData?.map((r: { customer_id: string | null }) => r.customer_id).filter((id: string | null): id is string => id !== null) || [])]
 
-      // Fetch customer emails
-      const { data: customersData } = await supabase
-        .from('customers')
-        .select('id, email')
-        .in('id', customerIds)
+      // Fetch customer emails via API
+      const customersResponse = await fetch(`/api/customers?ids=${customerIds.join(',')}`)
+      const customersData = customersResponse.ok ? await customersResponse.json() : []
 
       // Create maps for quick lookup
       const customerEmails = new Map(
-        customersData?.map(c => [c.id, c.email]) || []
+        customersData?.map((c: { id: string; email: string }) => [c.id, c.email]) || []
       )
 
-      const reservationDates = new Map(
-        reservationsData?.map(r => [r.id, {
+      type ReservationInfo = { start_date: string; end_date: string; customer_id: string | null }
+      const reservationDates = new Map<string, ReservationInfo>(
+        reservationsData?.map((r: { id: string; start_date: string; end_date: string; customer_id: string | null }) => [r.id, {
           start_date: r.start_date,
           end_date: r.end_date,
           customer_id: r.customer_id
-        }]) || []
+        }] as [string, ReservationInfo]) || []
       )
 
       // Build payload with all required fields

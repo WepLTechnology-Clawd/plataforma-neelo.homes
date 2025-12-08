@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server'
 const SESSION_COOKIE_NAME = 'neelo_session'
 
 // Routes that don't require authentication
-const publicRoutes = ['/login', '/api/auth/login', '/api/auth/check', '/api/auth/logout']
+const publicRoutes = ['/login', '/api/']
 
 function validateSession(token: string): boolean {
   try {

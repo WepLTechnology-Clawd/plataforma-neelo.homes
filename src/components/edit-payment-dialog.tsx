@@ -29,7 +29,6 @@ import {
   Plus,
   Trash2
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
 import type { PaymentWithDetails } from '@/app/page'
 import type { Payment } from '@/types/database'
 
@@ -80,13 +79,9 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
 
       setLoadingHistory(true)
       try {
-        const { data, error } = await supabase
-          .from('payments')
-          .select('*')
-          .eq('reservation_id', payment.reservation_id)
-          .order('payment_number', { ascending: true })
-
-        if (error) throw error
+        const response = await fetch(`/api/payments/by-reservation?reservationId=${payment.reservation_id}`)
+        if (!response.ok) throw new Error('Error fetching payments')
+        const data = await response.json()
         setReservationPayments(data || [])
       } catch (error) {
         console.error('Error fetching reservation payments:', error)
@@ -143,9 +138,10 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
       // Extract year from payment_date
       const paymentYear = new Date(newPaymentData.payment_date).getFullYear()
 
-      const { error } = await supabase
-        .from('payments')
-        .insert({
+      const createResponse = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           reservation_id: payment.reservation_id,
           payment_date: newPaymentData.payment_date,
           payment_year: paymentYear,
@@ -166,23 +162,21 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
           external_guest_id: payment.external_guest_id,
           source: payment.source
         })
+      })
 
-      if (error) throw error
+      if (!createResponse.ok) throw new Error('Error creating payment')
 
       // Update total_payments for all payments in this reservation
-      await supabase
-        .from('payments')
-        .update({ total_payments: newPaymentNumber })
-        .eq('reservation_id', payment.reservation_id)
+      await fetch(`/api/payments/by-reservation?reservationId=${payment.reservation_id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ total_payments: newPaymentNumber })
+      })
 
       // Refresh the payments list
-      const { data: updatedPayments } = await supabase
-        .from('payments')
-        .select('*')
-        .eq('reservation_id', payment.reservation_id)
-        .order('payment_number', { ascending: true })
-
-      if (updatedPayments) {
+      const refreshResponse = await fetch(`/api/payments/by-reservation?reservationId=${payment.reservation_id}`)
+      if (refreshResponse.ok) {
+        const updatedPayments = await refreshResponse.json()
         setReservationPayments(updatedPayments)
       }
 
@@ -211,42 +205,35 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
 
     setDeletingPaymentId(paymentId)
     try {
-      const { error } = await supabase
-        .from('payments')
-        .delete()
-        .eq('id', paymentId)
+      const deleteResponse = await fetch(`/api/payments/${paymentId}`, {
+        method: 'DELETE'
+      })
 
-      if (error) throw error
+      if (!deleteResponse.ok) throw new Error('Error deleting payment')
 
       // Refresh the payments list
-      const { data: updatedPayments } = await supabase
-        .from('payments')
-        .select('*')
-        .eq('reservation_id', payment.reservation_id)
-        .order('payment_number', { ascending: true })
+      const refreshResponse = await fetch(`/api/payments/by-reservation?reservationId=${payment.reservation_id}`)
+      if (refreshResponse.ok) {
+        const updatedPayments = await refreshResponse.json()
 
-      if (updatedPayments) {
         // Renumber payments and update total_payments
         const newTotalPayments = updatedPayments.length
 
         for (let i = 0; i < updatedPayments.length; i++) {
-          await supabase
-            .from('payments')
-            .update({
+          await fetch(`/api/payments/${updatedPayments[i].id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
               payment_number: i + 1,
               total_payments: newTotalPayments
             })
-            .eq('id', updatedPayments[i].id)
+          })
         }
 
         // Refresh again to get updated numbers
-        const { data: finalPayments } = await supabase
-          .from('payments')
-          .select('*')
-          .eq('reservation_id', payment.reservation_id)
-          .order('payment_number', { ascending: true })
-
-        if (finalPayments) {
+        const finalResponse = await fetch(`/api/payments/by-reservation?reservationId=${payment.reservation_id}`)
+        if (finalResponse.ok) {
+          const finalPayments = await finalResponse.json()
           setReservationPayments(finalPayments)
         }
 

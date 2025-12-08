@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers'
-import { supabase } from './supabase'
+import { supabaseAdmin } from './supabase'
 
 const SESSION_COOKIE_NAME = 'neelo_session'
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000 // 7 days
@@ -61,7 +61,7 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 export async function getAppSettings() {
-  const { data, error } = await supabase
+  const { data, error } = await supabaseAdmin
     .from('app_settings')
     .select('*')
     .limit(1)
@@ -77,7 +77,7 @@ export async function getAppSettings() {
 export async function initializeAppSettings(username: string, password: string, pin: string = '1234') {
   const passwordHash = await hashPassword(password)
 
-  const { data, error } = await supabase
+  const { data, error } = await supabaseAdmin
     .from('app_settings')
     .insert({
       username,
@@ -101,7 +101,7 @@ export async function updateCredentials(username: string, password: string) {
 
   const passwordHash = await hashPassword(password)
 
-  const { error } = await supabase
+  const { error } = await supabaseAdmin
     .from('app_settings')
     .update({
       username,
@@ -117,7 +117,7 @@ export async function updatePin(pin: string) {
   const settings = await getAppSettings()
   if (!settings) throw new Error('Settings not found')
 
-  const { error } = await supabase
+  const { error } = await supabaseAdmin
     .from('app_settings')
     .update({
       charge_pin: pin,
