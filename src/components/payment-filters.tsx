@@ -18,6 +18,7 @@ import type { Filters } from '@/app/page'
 interface PaymentFiltersProps {
   filters: Filters
   setFilters: (filters: Filters) => void
+  currentYear?: string
 }
 
 const YEARS = ['2024', '2025', '2026']
@@ -46,7 +47,7 @@ const STATUS_CONFIG = {
   cancelled: { label: 'Cancelado', icon: XCircle, color: 'bg-gray-400', textColor: 'text-gray-500' },
 }
 
-export function PaymentFilters({ filters, setFilters }: PaymentFiltersProps) {
+export function PaymentFilters({ filters, setFilters, currentYear = '' }: PaymentFiltersProps) {
   const handleClearFilters = () => {
     setFilters({
       status: 'all',
@@ -54,7 +55,7 @@ export function PaymentFilters({ filters, setFilters }: PaymentFiltersProps) {
       search: '',
       dateFrom: '',
       dateTo: '',
-      year: new Date().getFullYear().toString(),
+      year: currentYear,
       showCollaborators: false
     })
   }
@@ -64,7 +65,7 @@ export function PaymentFilters({ filters, setFilters }: PaymentFiltersProps) {
     filters.month !== 'all' && MONTHS.find(m => m.value === filters.month)?.label,
     filters.search && `"${filters.search}"`,
     filters.showCollaborators && 'Colaboradores',
-    filters.year !== 'all' && filters.year !== new Date().getFullYear().toString() && filters.year,
+    filters.year !== 'all' && filters.year !== currentYear && filters.year,
   ].filter(Boolean)
 
   const hasActiveFilters = activeFilters.length > 0

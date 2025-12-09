@@ -44,9 +44,18 @@ export default function Home() {
     search: '',
     dateFrom: '',
     dateTo: '',
-    year: new Date().getFullYear().toString(),
+    year: '', // Will be set on client side to avoid hydration mismatch
     showCollaborators: false
   })
+
+  // Set initial year on client side to avoid hydration mismatch
+  const [isHydrated, setIsHydrated] = useState(false)
+  useEffect(() => {
+    if (!isHydrated) {
+      setFilters(prev => ({ ...prev, year: new Date().getFullYear().toString() }))
+      setIsHydrated(true)
+    }
+  }, [isHydrated])
 
   const fetchPayments = useCallback(async () => {
     setLoading(true)
@@ -131,8 +140,11 @@ export default function Home() {
   }, [])
 
   useEffect(() => {
-    fetchPayments()
-  }, [fetchPayments])
+    // Only fetch after hydration when year is set
+    if (isHydrated) {
+      fetchPayments()
+    }
+  }, [fetchPayments, isHydrated])
 
   const handleRefresh = () => {
     setRefreshing(true)
@@ -585,6 +597,7 @@ export default function Home() {
         <PaymentFilters
           filters={filters}
           setFilters={setFilters}
+          currentYear={filters.year}
         />
 
         {/* Table */}
