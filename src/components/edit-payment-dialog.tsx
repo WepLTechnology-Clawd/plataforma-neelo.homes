@@ -267,26 +267,16 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
   }
 
   const getPaymentStatusInfo = (p: Payment) => {
-    // Normalize status to lowercase for case-insensitive comparison
     const normalizedStatus = p.status?.toLowerCase() || null
-
-    // Get current month boundaries
     const today = new Date()
     const currentYear = today.getFullYear()
     const currentMonth = today.getMonth()
-
-    // First day of current month
     const firstDayOfMonth = new Date(currentYear, currentMonth, 1)
-    // First day of next month
     const firstDayOfNextMonth = new Date(currentYear, currentMonth + 1, 1)
-
     const paymentDateObj = new Date(p.payment_date)
-
-    // Determine if payment is in past months, current month, or future months
     const isPastMonth = paymentDateObj < firstDayOfMonth
     const isFutureMonth = paymentDateObj >= firstDayOfNextMonth
 
-    // Vencido: pending + past months
     if (normalizedStatus === 'pending' && isPastMonth) {
       return {
         icon: AlertTriangle,
@@ -297,7 +287,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
       }
     }
 
-    // Futuro: pending + future months
     if (normalizedStatus === 'pending' && isFutureMonth) {
       return {
         icon: Calendar,
@@ -318,7 +307,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
           dotClass: 'bg-[var(--status-success)]'
         }
       case 'pending':
-        // Pendiente: pending + current month
         return {
           icon: Clock,
           label: 'Pendiente',
@@ -389,7 +377,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
             </button>
 
             <div className="flex items-start gap-4">
-              {/* Avatar con inicial */}
               <div className="w-12 h-12 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
                 <span className="text-lg font-semibold text-white">
                   {payment.guest_name?.charAt(0).toUpperCase() || 'G'}
@@ -418,7 +405,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                 </div>
               </div>
 
-              {/* Estado y Total */}
               <div className="text-right flex-shrink-0">
                 <p className="text-xl font-bold text-white">{formatCurrency(payment.payment_total || 0)}</p>
                 {currentStatus && (
@@ -463,7 +449,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
             {/* Tab: Detalles */}
             {activeTab === 'details' && (
               <div className="p-6 space-y-6">
-                {/* Quick Stats */}
                 <div className="grid grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl bg-[var(--neelo-cream-light)] text-center">
                     <p className="text-[0.625rem] font-medium text-[var(--neelo-text-muted)] uppercase tracking-wider mb-1">Pago</p>
@@ -487,7 +472,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                   </div>
                 </div>
 
-                {/* Desglose del Pago */}
                 <div>
                   <h3 className="text-xs font-semibold text-[var(--neelo-navy)] uppercase tracking-wider mb-3 flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-[var(--neelo-gold)]" />
@@ -514,7 +498,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                   </div>
                 </div>
 
-                {/* IDs y Link */}
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <h3 className="text-xs font-semibold text-[var(--neelo-navy)] uppercase tracking-wider mb-3 flex items-center gap-2">
@@ -570,7 +553,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
             {/* Tab: Editar */}
             {activeTab === 'edit' && (
               <div className="p-6 space-y-6">
-                {/* Importes */}
                 <div>
                   <h3 className="text-xs font-semibold text-[var(--neelo-navy)] uppercase tracking-wider mb-4 flex items-center gap-2">
                     <Euro className="w-4 h-4 text-[var(--neelo-gold)]" />
@@ -605,7 +587,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                   </div>
                 </div>
 
-                {/* Estado */}
                 <div>
                   <h3 className="text-xs font-semibold text-[var(--neelo-navy)] uppercase tracking-wider mb-4">
                     Estado del Pago
@@ -632,7 +613,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                   </div>
                 </div>
 
-                {/* Preview del Total */}
                 <div className="p-4 rounded-xl bg-gradient-to-r from-[var(--neelo-navy)] to-[var(--neelo-navy-dark)]">
                   <div className="flex items-center justify-between">
                     <div>
@@ -678,7 +658,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                   </div>
                 </div>
 
-                {/* Formulario Crear Nuevo Pago */}
                 {showNewPaymentForm && (
                   <div className="mb-4 p-4 rounded-xl bg-[var(--neelo-cream)] border border-[var(--neelo-gray)]">
                     <h4 className="text-sm font-semibold text-[var(--neelo-navy)] mb-4 flex items-center gap-2">
@@ -686,7 +665,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                       Nuevo Pago Manual
                     </h4>
 
-                    {/* Fecha */}
                     <div className="mb-4">
                       <label className="text-xs font-medium text-[var(--neelo-navy)] mb-1.5 block">
                         Fecha del Pago *
@@ -704,7 +682,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                       </div>
                     </div>
 
-                    {/* Importes en grid */}
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       {[
                         { key: 'monthly_rate' as const, label: 'Mensualidad' },
@@ -732,7 +709,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                       ))}
                     </div>
 
-                    {/* Total y botones */}
                     <div className="flex items-center justify-between pt-3 border-t border-[var(--neelo-gray)]">
                       <div>
                         <p className="text-xs text-[var(--neelo-text-muted)]">Total del pago</p>
@@ -799,7 +775,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                               : 'bg-[var(--neelo-cream-light)] hover:bg-[var(--neelo-cream)]'
                             }`}
                         >
-                          {/* Número de Pago */}
                           <div className={`w-10 h-10 rounded-lg flex items-center justify-center text-lg font-bold ${isCurrentPayment
                               ? 'bg-white/20 text-white'
                               : 'bg-white text-[var(--neelo-navy)]'
@@ -807,7 +782,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                             {p.payment_number}
                           </div>
 
-                          {/* Info */}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
                               <p className={`text-sm font-medium ${isCurrentPayment ? 'text-white' : 'text-[var(--neelo-navy)]'}`}>
@@ -824,12 +798,10 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                             </p>
                           </div>
 
-                          {/* Importe */}
                           <p className={`text-sm font-semibold ${isCurrentPayment ? 'text-white' : 'text-[var(--neelo-navy)]'}`}>
                             {formatCurrency(p.payment_total || 0)}
                           </p>
 
-                          {/* Estado */}
                           {!isCurrentPayment && (
                             <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusInfo.bgClass} ${statusInfo.textClass}`}>
                               <StatusIcon className="w-3 h-3" />
@@ -837,7 +809,6 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
                             </span>
                           )}
 
-                          {/* Delete button */}
                           <button
                             onClick={() => handleDeletePayment(p.id)}
                             disabled={deletingPaymentId === p.id}
@@ -863,7 +834,7 @@ export function EditPaymentDialog({ payment, open, onOpenChange, onSave }: EditP
             )}
           </div>
 
-          {/* Footer con acciones rápidas */}
+          {/* Footer */}
           <div className="px-6 py-4 bg-[var(--neelo-cream-light)] border-t border-[var(--neelo-gray)] flex items-center justify-between">
             <button
               onClick={() => onOpenChange(false)}
