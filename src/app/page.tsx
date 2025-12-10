@@ -553,13 +553,13 @@ export default function Home() {
                 <span className="hidden sm:inline">Exportar</span>
               </button>
 
-              {/* Date */}
+              {/* Date - only render after hydration to avoid mismatch */}
               <div className="neelo-name px-3 py-2 rounded-lg text-[var(--neelo-navy)] bg-[var(--neelo-cream-light)]">
-                {new Date().toLocaleDateString('es-ES', {
+                {isHydrated ? new Date().toLocaleDateString('es-ES', {
                   weekday: 'short',
                   day: 'numeric',
                   month: 'short'
-                })}
+                }) : '\u00A0'}
               </div>
 
               {/* Divider */}
