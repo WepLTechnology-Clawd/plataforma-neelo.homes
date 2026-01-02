@@ -38,6 +38,7 @@ export default function Home() {
   const [sendingLinks, setSendingLinks] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [chargePin, setChargePin] = useState('1234')
+  const [customersWithToken, setCustomersWithToken] = useState<Set<string>>(new Set())
   const [filters, setFilters] = useState<Filters>({
     status: 'all',
     month: 'all',
@@ -67,11 +68,21 @@ export default function Home() {
       if (filters.dateFrom) params.set('dateFrom', filters.dateFrom)
       if (filters.dateTo) params.set('dateTo', filters.dateTo)
 
-      // Fetch payments via API
-      const response = await fetch(`/api/payments?${params.toString()}`)
-      if (!response.ok) throw new Error('Error fetching payments')
+      // Fetch payments and customers with tokens in parallel
+      const [paymentsResponse, tokensResponse] = await Promise.all([
+        fetch(`/api/payments?${params.toString()}`),
+        fetch('/api/customers/with-token')
+      ])
 
-      let filteredData = (await response.json()) as PaymentWithDetails[]
+      if (!paymentsResponse.ok) throw new Error('Error fetching payments')
+
+      let filteredData = (await paymentsResponse.json()) as PaymentWithDetails[]
+
+      // Process customers with tokens
+      if (tokensResponse.ok) {
+        const tokensData = await tokensResponse.json()
+        setCustomersWithToken(new Set(tokensData))
+      }
 
       // If we need to filter by collaborators, fetch customers via API
       if (!filters.showCollaborators) {
@@ -609,6 +620,7 @@ export default function Home() {
           selectedPayments={selectedPaymentIds}
           onSelectionChange={handleSelectionChange}
           onSelectAll={handleSelectAll}
+          customersWithToken={customersWithToken}
         />
       </main>
 

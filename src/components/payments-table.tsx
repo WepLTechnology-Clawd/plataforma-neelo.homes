@@ -31,6 +31,7 @@ interface PaymentsTableProps {
   selectedPayments: Set<string>
   onSelectionChange: (paymentId: string, selected: boolean) => void
   onSelectAll: (selected: boolean) => void
+  customersWithToken: Set<string>
 }
 
 const formatCurrency = (amount: number | null) => {
@@ -155,7 +156,8 @@ export function PaymentsTable({
   onStatusChange,
   selectedPayments,
   onSelectionChange,
-  onSelectAll
+  onSelectAll,
+  customersWithToken
 }: PaymentsTableProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null)
@@ -457,9 +459,14 @@ export function PaymentsTable({
                         {payment.guest_name?.charAt(0).toUpperCase() || '?'}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--neelo-navy)] truncate max-w-[160px]">
-                          {payment.guest_name || '—'}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-sm font-medium text-[var(--neelo-navy)] truncate max-w-[160px]">
+                            {payment.guest_name || '—'}
+                          </p>
+                          {customersWithToken.has(payment.external_guest_id || '') && (
+                            <CreditCard className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                          )}
+                        </div>
                         <p className="text-[0.625rem] font-mono text-[var(--neelo-text-muted)]">
                           #{payment.external_reservation_id?.slice(-6)}
                         </p>
