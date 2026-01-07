@@ -507,10 +507,26 @@ export function PaymentsTable({
 
                   {/* Status */}
                   <td className="px-4 py-3 text-center">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusConfig.bgClass} ${statusConfig.textClass}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
-                      {statusConfig.label}
-                    </span>
+                    <div className="flex items-center justify-center gap-2">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${statusConfig.bgClass} ${statusConfig.textClass}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
+                        {statusConfig.label}
+                      </span>
+                      {payment.error && payment.status?.toLowerCase() === 'pending' && (
+                        <div className="relative group/error">
+                          <AlertTriangle className="w-4 h-4 text-red-500 cursor-help" />
+                          <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 hidden group-hover/error:block z-50 pointer-events-none">
+                            <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-2 max-w-xs whitespace-normal shadow-lg">
+                              <div className="font-semibold mb-1">Error de pago</div>
+                              <div>{payment.error}</div>
+                              <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1">
+                                <div className="border-4 border-transparent border-t-gray-900"></div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </td>
 
                   {/* Actions */}

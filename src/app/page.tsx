@@ -364,18 +364,15 @@ export default function Home() {
           successCount++
         } else {
           errorCount++
-          const data = await response.json()
-          console.error(`Error charging payment ${payment.id}:`, data)
         }
       } catch (error) {
         errorCount++
-        console.error(`Error charging payment ${payment.id}:`, error)
       }
     }
 
     if (successCount > 0) {
       toast.success(`${successCount} cobro(s) procesado(s) correctamente`)
-      fetchPayments() // Refresh to see updated statuses
+      fetchPayments()
     }
     if (errorCount > 0) {
       toast.error(`${errorCount} cobro(s) fallido(s)`)

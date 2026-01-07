@@ -139,6 +139,7 @@ export type Database = {
           cleaning_fee: number | null
           created_at: string | null
           cumulative_total: number | null
+          error: string | null
           external_guest_id: string | null
           external_listing_id: string | null
           external_reservation_id: string | null
@@ -174,6 +175,7 @@ export type Database = {
           cleaning_fee?: number | null
           created_at?: string | null
           cumulative_total?: number | null
+          error?: string | null
           external_guest_id?: string | null
           external_listing_id?: string | null
           external_reservation_id?: string | null
@@ -209,6 +211,7 @@ export type Database = {
           cleaning_fee?: number | null
           created_at?: string | null
           cumulative_total?: number | null
+          error?: string | null
           external_guest_id?: string | null
           external_listing_id?: string | null
           external_reservation_id?: string | null
