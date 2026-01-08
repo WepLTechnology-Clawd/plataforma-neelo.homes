@@ -19,7 +19,8 @@ import {
   Sparkles,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Trash2
 } from 'lucide-react'
 import type { PaymentWithDetails } from '@/app/page'
 
@@ -32,6 +33,7 @@ interface PaymentsTableProps {
   onSelectionChange: (paymentId: string, selected: boolean) => void
   onSelectAll: (selected: boolean) => void
   customersWithToken: Set<string>
+  onDeleteMultiple: () => void
 }
 
 const formatCurrency = (amount: number | null) => {
@@ -157,7 +159,8 @@ export function PaymentsTable({
   selectedPayments,
   onSelectionChange,
   onSelectAll,
-  customersWithToken
+  customersWithToken,
+  onDeleteMultiple
 }: PaymentsTableProps) {
   const [currentPage, setCurrentPage] = useState(1)
   const [sortConfig, setSortConfig] = useState<SortConfig | null>(null)
@@ -308,8 +311,12 @@ export function PaymentsTable({
             >
               Deseleccionar
             </button>
-            <button className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--neelo-navy)] text-white hover:bg-[var(--neelo-navy-dark)] transition-colors">
-              Marcar como pagados
+            <button
+              onClick={onDeleteMultiple}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500 text-white hover:bg-red-600 transition-colors flex items-center gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Eliminar
             </button>
           </div>
         )}

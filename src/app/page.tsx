@@ -9,6 +9,7 @@ import { PaymentStats } from '@/components/payment-stats'
 import { EditPaymentDialog } from '@/components/edit-payment-dialog'
 import { PinConfirmationDialog } from '@/components/pin-confirmation-dialog'
 import { SettingsDialog } from '@/components/settings-dialog'
+import { DeleteConfirmationDialog } from '@/components/delete-confirmation-dialog'
 import { Toaster } from '@/components/ui/sonner'
 import { toast } from 'sonner'
 import { Building2, RefreshCw, Send, CreditCard, Settings, LogOut, Loader2, Download } from 'lucide-react'
@@ -331,6 +332,8 @@ export default function Home() {
 
   const [charging, setCharging] = useState(false)
   const [showPinDialog, setShowPinDialog] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const handleCobrarClick = () => {
     if (selectedPaymentIds.size === 0) {
@@ -382,6 +385,45 @@ export default function Home() {
     setCharging(false)
   }
 
+  const handleDeleteClick = () => {
+    if (selectedPaymentIds.size === 0) {
+      toast.error('Selecciona al menos un pago')
+      return
+    }
+    setShowDeleteDialog(true)
+  }
+
+  const handleDeleteConfirm = async () => {
+    setDeleting(true)
+    try {
+      const response = await fetch('/api/payments/bulk-delete', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          paymentIds: Array.from(selectedPaymentIds)
+        })
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        toast.success(`${data.deletedCount} pago(s) eliminado(s) correctamente`)
+        setSelectedPaymentIds(new Set())
+        setShowDeleteDialog(false)
+        fetchPayments()
+      } else {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Error eliminando pagos')
+      }
+    } catch (error) {
+      console.error('Error deleting payments:', error)
+      toast.error('Error eliminando pagos')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const handleExport = () => {
     if (payments.length === 0) {
       toast.error('No hay pagos para exportar')
@@ -410,6 +452,7 @@ export default function Home() {
     const headers = [
       'Fecha',
       'Huésped',
+      'ID Huésped',
       'ID Reserva',
       'Propiedad',
       'Nº Pago',
@@ -419,13 +462,20 @@ export default function Home() {
       'Fianza',
       'Gestión',
       'Total',
-      'Estado'
+      'Total Reserva',
+      'Estado',
+      'Tiene Token',
+      'Editado Manualmente',
+      'Primer Pago',
+      'Fuente',
+      'Error'
     ]
 
     // CSV rows
     const rows = payments.map(p => [
       new Date(p.payment_date).toLocaleDateString('es-ES'),
       p.guest_name || '',
+      p.external_guest_id || '',
       p.external_reservation_id || '',
       p.listing_nickname || '',
       p.payment_number?.toString() || '',
@@ -435,7 +485,13 @@ export default function Home() {
       (p.security_deposit || 0).toFixed(2),
       (p.management_fee || 0).toFixed(2),
       (p.payment_total || 0).toFixed(2),
-      getStatusLabel(p)
+      (p.reservation_total || 0).toFixed(2),
+      getStatusLabel(p),
+      customersWithToken.has(p.external_guest_id || '') ? 'Sí' : 'No',
+      p.is_manually_edited ? 'Sí' : 'No',
+      p.is_first_payment ? 'Sí' : 'No',
+      p.source || '',
+      p.error || ''
     ])
 
     // Build CSV content
@@ -618,6 +674,7 @@ export default function Home() {
           onSelectionChange={handleSelectionChange}
           onSelectAll={handleSelectAll}
           customersWithToken={customersWithToken}
+          onDeleteMultiple={handleDeleteClick}
         />
       </main>
 
@@ -649,6 +706,15 @@ export default function Home() {
             fetchSettings()
           }
         }}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteConfirmationDialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        onConfirm={handleDeleteConfirm}
+        count={selectedPaymentIds.size}
+        loading={deleting}
       />
     </div>
   )
